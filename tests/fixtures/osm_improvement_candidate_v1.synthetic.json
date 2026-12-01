@@ -66,8 +66,8 @@
       "candidate_id": "synthetic-create-with-address",
       "operation": "CREATE_BUILDING_WITH_ADDRESS",
       "source_refs": [
-        {"snapshot_id": "synthetic-buildings-v1", "identity_kind": "UPSTREAM_ID", "record_id": "building-a", "geometry_sha256": "1111111111111111111111111111111111111111111111111111111111111111"},
-        {"snapshot_id": "synthetic-addresses-v1", "identity_kind": "UPSTREAM_ID", "record_id": "address-a"}
+        {"snapshot_id": "synthetic-buildings-v1", "evidence_role": "BUILDING_GEOMETRY", "identity_kind": "UPSTREAM_ID", "record_id": "building-a", "geometry_sha256": "1111111111111111111111111111111111111111111111111111111111111111"},
+        {"snapshot_id": "synthetic-addresses-v1", "evidence_role": "ADDRESS", "identity_kind": "UPSTREAM_ID", "record_id": "address-a"}
       ],
       "proposed_geometry": {"type": "Polygon", "coordinates": [[[0, 0], [0.001, 0], [0.001, 0.001], [0, 0.001], [0, 0]]]},
       "source_address_point": {"type": "Point", "coordinates": [0.0005, 0.0005]},
@@ -81,7 +81,7 @@
     {
       "candidate_id": "synthetic-create-building-only",
       "operation": "CREATE_BUILDING_ONLY",
-      "source_refs": [{"snapshot_id": "synthetic-buildings-v1", "identity_kind": "UPSTREAM_ID", "record_id": "building-b"}],
+      "source_refs": [{"snapshot_id": "synthetic-buildings-v1", "evidence_role": "BUILDING_GEOMETRY", "identity_kind": "UPSTREAM_ID", "record_id": "building-b"}],
       "proposed_geometry": {"type": "Polygon", "coordinates": [[[0.002, 0], [0.003, 0], [0.003, 0.001], [0.002, 0.001], [0.002, 0]]]},
       "source_address_point": null,
       "proposed_tags": {"building": "yes"},
@@ -94,7 +94,7 @@
     {
       "candidate_id": "synthetic-add-address",
       "operation": "ADD_ADDRESS_TO_EXISTING_BUILDING",
-      "source_refs": [{"snapshot_id": "synthetic-addresses-v1", "identity_kind": "UPSTREAM_ID", "record_id": "address-b"}],
+      "source_refs": [{"snapshot_id": "synthetic-addresses-v1", "evidence_role": "ADDRESS", "identity_kind": "UPSTREAM_ID", "record_id": "address-b"}],
       "proposed_geometry": null,
       "source_address_point": {"type": "Point", "coordinates": [0.0045, 0.0005]},
       "proposed_tags": {"addr:housenumber": "18", "addr:street": "Example Lane"},

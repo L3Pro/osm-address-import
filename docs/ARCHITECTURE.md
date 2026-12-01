@@ -58,6 +58,16 @@ and proposes additive address tags only. `MANUAL_REVIEW_ONLY` is an exception
 record, not an edit. Every package and candidate fixes `import_authorized` to
 `false`.
 
+Each edit proposal identifies the source record supplying `BUILDING_GEOMETRY`
+and/or `ADDRESS` evidence through `source_refs[].evidence_role`. A combined
+building/address proposal needs both roles on distinct source records;
+building-only needs geometry evidence, and existing-building address addition
+needs address evidence. `source_kind` identifies the dataset, not its role;
+new public building sources are allowed. The earlier private *proposed*
+contract omitted `evidence_role`. A private producer adopting this public
+contract must add these roles to edit proposals; packages lacking them now
+receive `INVALID`. No private exporter is required or imported here.
+
 `python -m osm_address_import.validate_candidate_package --input PACKAGE.json
 --output REPORT.json` performs offline validation. It checks the version,
 schema, ID uniqueness and references, declared source identities and rights,
@@ -68,6 +78,12 @@ package ID, validation version, per-candidate status and sorted reason codes.
 `STRUCTURALLY_VALID` means only that these file-level checks passed. `BLOCKED`
 means a declared conflict or prohibited/uncleared source right prevents further
 eligibility consideration. `INVALID` means a structural or semantic error.
+For `CREATE_BUILDING_WITH_ADDRESS`, a supplied address point outside the
+footprint or on its boundary is `BLOCKED` for human spatial review. This is a
+file-local geometric observation, not independently verified OSM eligibility.
+The CLI writes the JSON report before returning exit code **0** for
+`STRUCTURALLY_VALID`, **2** for `INVALID`, or **3** for `BLOCKED`. Argument or
+filesystem errors use the interpreter's ordinary nonzero failure behavior.
 All source-license facts, source records, current OSM state, human identity,
 community approval and sandbox results remain `NOT_VERIFIED` regardless of
 structural status. A declaration of `cleared` is not independent verification.
@@ -80,6 +96,10 @@ Reason codes include `MISSING_REQUIRED_FIELD`, `SCHEMA_INVALID`,
 `UNCLOSED_POLYGON_RING`, `INVALID_BUILDING_GEOMETRY`, `ADDRESS_INCOMPLETE`,
 `DUPLICATE_PACKAGE_ADDRESS`, `MULTIPLE_PACKAGE_ADDRESSES_FOR_BUILDING`,
 `OSM_TARGET_VERSION_MISMATCH`, `DECLARED_CONFLICT_REQUIRES_REVIEW`,
+`BUILDING_GEOMETRY_EVIDENCE_MISSING`, `ADDRESS_EVIDENCE_MISSING`,
+`GEOMETRY_ADDRESS_EVIDENCE_NOT_INDEPENDENT`,
+`ADDRESS_POINT_OUTSIDE_PROPOSED_BUILDING`,
+`ADDRESS_POINT_ON_PROPOSED_BUILDING_BOUNDARY`,
 `SOURCE_PERMISSION_NOT_CLEARED`, `SOURCE_USAGE_PROHIBITED`,
 `SOURCE_USAGE_NOT_CLEARED_FOR_EDIT`,
 `SOURCE_REDISTRIBUTION_NOT_CLEARED`, `REVIEW_STATUS_INCONSISTENT`, and

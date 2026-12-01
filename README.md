@@ -55,7 +55,9 @@ defines four proposed operations. The validator reads local files only. Its
 report distinguishes structural validity from source-license verification,
 current OSM checks, human/community approval, and sandbox validation; those
 external checks remain `NOT_VERIFIED`. Every result has
-`import_authorized: false`. See [architecture and reason codes](docs/ARCHITECTURE.md#public-improvement-package-v1).
+`import_authorized: false`. The CLI writes a report and exits 0 for structurally
+valid, 2 for invalid, or 3 for blocked packages. See
+[architecture and reason codes](docs/ARCHITECTURE.md#public-improvement-package-v1).
 
 The Python code includes a sandbox endpoint guard, an opt-in Osaka API regression harness, and a guarded [seven-city Brazil OSM append](docs/BRAZIL_SEVEN_CITY_APPEND.md) with [versioned per-city audit reports](docs/BRAZIL_REPORT_SCHEMA.md). Run the offline tests without credentials or datasets:
 

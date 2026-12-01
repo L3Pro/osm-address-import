@@ -55,7 +55,8 @@
       "required": ["snapshot_id", "source_kind", "dataset", "release", "source_url", "sha256", "captured_at", "license"],
       "properties": {
         "snapshot_id": {"$ref": "#/$defs/identifier"},
-        "source_kind": {"enum": ["OVERTURE_BUILDINGS", "NAD", "OSM", "MANUAL_IMAGERY", "OTHER_PUBLIC"]},
+        "source_kind": {"type": "string", "minLength": 1, "maxLength": 80,
+                        "pattern": "^[A-Z][A-Z0-9_]*$"},
         "dataset": {"type": "string", "minLength": 1},
         "release": {"type": "string", "minLength": 1},
         "source_url": {"type": "string", "format": "uri"},
@@ -85,6 +86,7 @@
       "required": ["snapshot_id", "identity_kind", "record_id"],
       "properties": {
         "snapshot_id": {"$ref": "#/$defs/identifier"},
+        "evidence_role": {"enum": ["BUILDING_GEOMETRY", "ADDRESS", "SUPPORTING"]},
         "identity_kind": {"enum": ["UPSTREAM_ID", "FILE_POSITION", "OSM_OBJECT_ID"]},
         "record_id": {"type": "string", "minLength": 1},
         "feature_index_zero_based": {"type": "integer", "minimum": 0},
@@ -217,6 +219,10 @@
           "if": {"properties": {"operation": {"const": "CREATE_BUILDING_WITH_ADDRESS"}}},
           "then": {
             "properties": {
+              "source_refs": {"allOf": [
+                {"contains": {"properties": {"evidence_role": {"const": "BUILDING_GEOMETRY"}}, "required": ["evidence_role"]}},
+                {"contains": {"properties": {"evidence_role": {"const": "ADDRESS"}}, "required": ["evidence_role"]}}
+              ]},
               "proposed_geometry": {"$ref": "#/$defs/building_geometry"},
               "source_address_point": {"$ref": "#/$defs/source_address_point"},
               "target_osm": {"type": "null"},
@@ -228,6 +234,7 @@
           "if": {"properties": {"operation": {"const": "CREATE_BUILDING_ONLY"}}},
           "then": {
             "properties": {
+              "source_refs": {"contains": {"properties": {"evidence_role": {"const": "BUILDING_GEOMETRY"}}, "required": ["evidence_role"]}},
               "proposed_geometry": {"$ref": "#/$defs/building_geometry"},
               "source_address_point": {"type": "null"},
               "target_osm": {"type": "null"},
@@ -239,6 +246,7 @@
           "if": {"properties": {"operation": {"const": "ADD_ADDRESS_TO_EXISTING_BUILDING"}}},
           "then": {
             "properties": {
+              "source_refs": {"contains": {"properties": {"evidence_role": {"const": "ADDRESS"}}, "required": ["evidence_role"]}},
               "proposed_geometry": {"type": "null"},
               "source_address_point": {"$ref": "#/$defs/source_address_point"},
               "target_osm": {"allOf": [{"$ref": "#/$defs/osm_ref"},

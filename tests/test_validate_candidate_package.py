@@ -86,6 +86,99 @@ class CandidatePackageTests(unittest.TestCase):
                 self.assertIn("STRUCTURALLY_VALID", result.stdout)
             self.assertEqual(first.read_bytes(), second.read_bytes())
 
+    def test_cli_writes_report_before_nonzero_invalid_or_blocked_exit(self):
+        cases = []
+        invalid = fixture()
+        invalid["candidates"][0]["operation"] = "UNSUPPORTED_EDIT"
+        cases.append((invalid, "INVALID", 2, "UNSUPPORTED_OPERATION"))
+        blocked = fixture()
+        blocked["source_snapshots"][0]["license"]["osm_import_permission"] = (
+            "not_cleared"
+        )
+        cases.append((blocked, "BLOCKED", 3, "SOURCE_PERMISSION_NOT_CLEARED"))
+        with tempfile.TemporaryDirectory() as directory:
+            for index, (package, status, exit_code, reason) in enumerate(cases):
+                with self.subTest(status=status):
+                    source = Path(directory) / f"input-{index}.json"
+                    output = Path(directory) / f"report-{index}.json"
+                    source.write_text(json.dumps(package), encoding="utf-8")
+                    result = subprocess.run(
+                        [
+                            sys.executable,
+                            "-m",
+                            "osm_address_import.validate_candidate_package",
+                            "--input",
+                            str(source),
+                            "--output",
+                            str(output),
+                        ],
+                        check=False,
+                        cwd=ROOT,
+                        env={"PYTHONPATH": str(ROOT / "src")},
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(result.returncode, exit_code)
+                    self.assertTrue(output.is_file())
+                    report = json.loads(output.read_text(encoding="utf-8"))
+                    self.assertEqual(report["status"], status)
+                    self.assertFalse(report["import_authorized"])
+                    all_codes = report["reason_codes"] + [
+                        code
+                        for candidate in report["candidate_results"]
+                        for code in candidate["reason_codes"]
+                    ]
+                    self.assertIn(reason, all_codes)
+
+    def test_operation_evidence_roles_and_source_kind_extensibility(self):
+        item = fixture()
+        item["source_snapshots"][0]["source_kind"] = "COUNTY_BUILDING_FOOTPRINTS"
+        self.assertEqual(candidate_codes(check(item)), [])
+
+        item = fixture()
+        del item["candidates"][0]["source_refs"][1]["evidence_role"]
+        self.assertIn("ADDRESS_EVIDENCE_MISSING", candidate_codes(check(item)))
+        item = fixture()
+        del item["candidates"][1]["source_refs"][0]["evidence_role"]
+        self.assertIn(
+            "BUILDING_GEOMETRY_EVIDENCE_MISSING", candidate_codes(check(item), 1)
+        )
+        item = fixture()
+        del item["candidates"][2]["source_refs"][0]["evidence_role"]
+        self.assertIn("ADDRESS_EVIDENCE_MISSING", candidate_codes(check(item), 2))
+
+        item = fixture()
+        combined = item["candidates"][0]
+        combined["source_refs"][1]["snapshot_id"] = combined["source_refs"][0][
+            "snapshot_id"
+        ]
+        combined["source_refs"][1]["record_id"] = combined["source_refs"][0][
+            "record_id"
+        ]
+        self.assertIn(
+            "GEOMETRY_ADDRESS_EVIDENCE_NOT_INDEPENDENT", candidate_codes(check(item))
+        )
+
+    def test_combined_point_outside_or_on_footprint_requires_spatial_review(self):
+        for coordinates, expected in [
+            ([0.005, 0.005], "ADDRESS_POINT_OUTSIDE_PROPOSED_BUILDING"),
+            ([0, 0.0005], "ADDRESS_POINT_ON_PROPOSED_BUILDING_BOUNDARY"),
+        ]:
+            with self.subTest(coordinates=coordinates):
+                item = fixture()
+                item["candidates"][0]["source_address_point"]["coordinates"] = (
+                    coordinates
+                )
+                report = check(item)
+                result = report["candidate_results"][0]
+                self.assertEqual(result["status"], "BLOCKED")
+                self.assertIn(expected, result["reason_codes"])
+                self.assertEqual(
+                    result["external_checks"]["current_osm_and_duplicates"],
+                    "NOT_VERIFIED",
+                )
+                self.assertFalse(result["import_authorized"])
+
     def test_missing_and_mismatched_source_references(self):
         item = fixture()
         item["candidates"][0]["source_refs"][0]["snapshot_id"] = "missing"

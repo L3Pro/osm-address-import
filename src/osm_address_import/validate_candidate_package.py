@@ -119,6 +119,49 @@ def _address_key(tags: dict) -> tuple[str, str, str] | None:
     return tuple(" ".join(value.split()).casefold() for value in (house, street, unit))
 
 
+def _source_role_codes(refs: object, operation: object) -> set[str]:
+    """Check proposal evidence roles without assigning meaning to dataset kinds."""
+    if not isinstance(refs, list) or not isinstance(operation, str):
+        return set()
+    by_role: dict[str, set[tuple]] = defaultdict(set)
+    for ref in refs:
+        if isinstance(ref, dict) and isinstance(ref.get("evidence_role"), str):
+            identity = (ref.get("snapshot_id"), ref.get("record_id"))
+            if all(isinstance(value, str) for value in identity):
+                by_role[ref["evidence_role"]].add(identity)
+    codes = set()
+    if operation in CREATE_OPERATIONS and not by_role["BUILDING_GEOMETRY"]:
+        codes.add("BUILDING_GEOMETRY_EVIDENCE_MISSING")
+    if operation in ADDRESS_OPERATIONS and not by_role["ADDRESS"]:
+        codes.add("ADDRESS_EVIDENCE_MISSING")
+    if (
+        operation == "CREATE_BUILDING_WITH_ADDRESS"
+        and by_role["BUILDING_GEOMETRY"] & by_role["ADDRESS"]
+    ):
+        codes.add("GEOMETRY_ADDRESS_EVIDENCE_NOT_INDEPENDENT")
+    return codes
+
+
+def _building_address_relationship_codes(geometry: object, point: object) -> set[str]:
+    """Check only the two supplied geometries; no OSM lookup or eligibility claim."""
+    if not isinstance(geometry, dict) or not isinstance(point, dict):
+        return set()  # JSON Schema reports absent or wrong geometry types.
+    if _geometry_codes(geometry):
+        return set()  # Invalid footprints already have a stronger finding.
+    try:
+        footprint = shape(geometry)
+        address = shape(point)
+        if address.geom_type != "Point" or address.is_empty:
+            return set()
+        if footprint.contains(address):
+            return set()
+        if footprint.touches(address):
+            return {"ADDRESS_POINT_ON_PROPOSED_BUILDING_BOUNDARY"}
+        return {"ADDRESS_POINT_OUTSIDE_PROPOSED_BUILDING"}
+    except (TypeError, ValueError, IndexError, KeyError, GEOSException):
+        return set()  # Malformed coordinates are reported by JSON Schema.
+
+
 def validate_package(data: object, input_sha256: str) -> dict:
     """Return deterministic structural findings; external facts stay NOT_VERIFIED."""
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
@@ -164,7 +207,9 @@ def validate_package(data: object, input_sha256: str) -> dict:
         if isinstance(identifier, str):
             candidate_ids[identifier].append(index)
         operation = candidate.get("operation")
+        operation = operation if isinstance(operation, str) else None
         refs = candidate.get("source_refs", [])
+        codes.update(_source_role_codes(refs, operation))
         if isinstance(refs, list):
             for ref in refs:
                 if not isinstance(ref, dict):
@@ -221,6 +266,13 @@ def validate_package(data: object, input_sha256: str) -> dict:
             target_key = None
         if operation in CREATE_OPERATIONS:
             codes.update(_geometry_codes(candidate.get("proposed_geometry")))
+        if operation == "CREATE_BUILDING_WITH_ADDRESS":
+            codes.update(
+                _building_address_relationship_codes(
+                    candidate.get("proposed_geometry"),
+                    candidate.get("source_address_point"),
+                )
+            )
         if operation in ADDRESS_OPERATIONS:
             key = (
                 _address_key(candidate.get("proposed_tags", {}))
@@ -304,6 +356,8 @@ def validate_package(data: object, input_sha256: str) -> dict:
         "SOURCE_USAGE_NOT_CLEARED_FOR_EDIT",
         "SOURCE_REDISTRIBUTION_NOT_CLEARED",
         "DECLARED_CONFLICT_REQUIRES_REVIEW",
+        "ADDRESS_POINT_ON_PROPOSED_BUILDING_BOUNDARY",
+        "ADDRESS_POINT_OUTSIDE_PROPOSED_BUILDING",
     }
     results = []
     for index, candidate in enumerate(candidates):
@@ -384,7 +438,7 @@ def validate_file(path: Path) -> dict:
     return validate_package(data, digest)
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
@@ -397,7 +451,8 @@ def main() -> None:
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     print(json.dumps({"status": report["status"], "output": str(args.output)}))
+    return {"STRUCTURALLY_VALID": 0, "INVALID": 2, "BLOCKED": 3}[report["status"]]
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
