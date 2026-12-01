@@ -38,6 +38,25 @@ The repository is a **foundation scaffold**, not a working address importer. The
 
 ## Repository development
 
+### Proposed improvement packages (read only)
+
+An independent contributor can copy the synthetic
+[`v1 example`](tests/fixtures/osm_improvement_candidate_v1.synthetic.json),
+replace its fictional evidence with rights-cleared, reproducible source
+references, and validate it without Address Intelligence:
+
+    python -m pip install -r requirements-candidate-package.txt
+    PYTHONPATH=src python -m osm_address_import.validate_candidate_package \
+      --input tests/fixtures/osm_improvement_candidate_v1.synthetic.json \
+      --output /tmp/candidate-validation.json
+
+The [public JSON Schema](schemas/osm_improvement_candidate_v1.schema.json)
+defines four proposed operations. The validator reads local files only. Its
+report distinguishes structural validity from source-license verification,
+current OSM checks, human/community approval, and sandbox validation; those
+external checks remain `NOT_VERIFIED`. Every result has
+`import_authorized: false`. See [architecture and reason codes](docs/ARCHITECTURE.md#public-improvement-package-v1).
+
 The Python code includes a sandbox endpoint guard, an opt-in Osaka API regression harness, and a guarded [seven-city Brazil OSM append](docs/BRAZIL_SEVEN_CITY_APPEND.md) with [versioned per-city audit reports](docs/BRAZIL_REPORT_SCHEMA.md). Run the offline tests without credentials or datasets:
 
     python -m unittest discover -s tests -v

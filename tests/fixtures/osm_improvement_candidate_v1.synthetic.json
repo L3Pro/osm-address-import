@@ -1,0 +1,122 @@
+{
+  "schema_version": "1.0.0",
+  "package_id": "synthetic-package-v1",
+  "created_at": "2026-12-01T00:00:00Z",
+  "producer": {"name": "synthetic-test-producer", "version": "0.0.0"},
+  "study_area": {
+    "area_id": "synthetic-city",
+    "boundary_version": "v1",
+    "boundary_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "source_snapshots": [
+    {
+      "snapshot_id": "synthetic-buildings-v1",
+      "source_kind": "OVERTURE_BUILDINGS",
+      "dataset": "Synthetic building polygons",
+      "release": "fixture-1",
+      "source_url": "https://example.invalid/buildings",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "captured_at": "2026-12-01T00:00:00Z",
+      "license": {
+        "identifier": "CC0-1.0",
+        "evidence_url": "https://example.invalid/buildings-license",
+        "attribution": "Synthetic fixture",
+        "usage_rights": "permitted",
+        "redistribution_rights": "permitted",
+        "osm_import_permission": "cleared", "permission_evidence_url": "https://example.invalid/synthetic-permission"
+      }
+    },
+    {
+      "snapshot_id": "synthetic-addresses-v1",
+      "source_kind": "NAD",
+      "dataset": "Synthetic address points",
+      "release": "fixture-1",
+      "source_url": "https://example.invalid/addresses",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "captured_at": "2026-12-01T00:00:00Z",
+      "license": {
+        "identifier": "CC0-1.0",
+        "evidence_url": "https://example.invalid/addresses-license",
+        "attribution": "Synthetic fixture",
+        "usage_rights": "permitted",
+        "redistribution_rights": "permitted",
+        "osm_import_permission": "cleared", "permission_evidence_url": "https://example.invalid/synthetic-permission"
+      }
+    },
+    {
+      "snapshot_id": "synthetic-osm-v1",
+      "source_kind": "OSM",
+      "dataset": "Synthetic OSM objects",
+      "release": "fixture-1",
+      "source_url": "https://example.invalid/osm",
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "captured_at": "2026-12-01T00:00:00Z",
+      "license": {
+        "identifier": "ODbL-1.0",
+        "evidence_url": "https://example.invalid/osm-license",
+        "attribution": "Synthetic OSM fixture",
+        "usage_rights": "permitted",
+        "redistribution_rights": "permitted",
+        "osm_import_permission": "not_cleared"
+      }
+    }
+  ],
+  "candidates": [
+    {
+      "candidate_id": "synthetic-create-with-address",
+      "operation": "CREATE_BUILDING_WITH_ADDRESS",
+      "source_refs": [
+        {"snapshot_id": "synthetic-buildings-v1", "identity_kind": "UPSTREAM_ID", "record_id": "building-a", "geometry_sha256": "1111111111111111111111111111111111111111111111111111111111111111"},
+        {"snapshot_id": "synthetic-addresses-v1", "identity_kind": "UPSTREAM_ID", "record_id": "address-a"}
+      ],
+      "proposed_geometry": {"type": "Polygon", "coordinates": [[[0, 0], [0.001, 0], [0.001, 0.001], [0, 0.001], [0, 0]]]},
+      "source_address_point": {"type": "Point", "coordinates": [0.0005, 0.0005]},
+      "proposed_tags": {"building": "yes", "addr:housenumber": "12", "addr:street": "Example Lane"},
+      "target_osm": null,
+      "methodology": {"public_methodology_url": "https://example.invalid/method/building-address-v1", "geometry_derivation": "SOURCE_GEOMETRY_UNCHANGED", "steps": ["Copy the synthetic source polygon without coordinate changes.", "Map the synthetic address fields to OSM tags as shown."]},
+      "conflict_evidence": {"osm_snapshot_id": "synthetic-osm-v1", "checked_at": "2026-12-01T00:00:00Z", "nearby_osm": [], "reason_codes": []},
+      "review": {"status": "UNREVIEWED", "decisions": []},
+      "import_authorized": false
+    },
+    {
+      "candidate_id": "synthetic-create-building-only",
+      "operation": "CREATE_BUILDING_ONLY",
+      "source_refs": [{"snapshot_id": "synthetic-buildings-v1", "identity_kind": "UPSTREAM_ID", "record_id": "building-b"}],
+      "proposed_geometry": {"type": "Polygon", "coordinates": [[[0.002, 0], [0.003, 0], [0.003, 0.001], [0.002, 0.001], [0.002, 0]]]},
+      "source_address_point": null,
+      "proposed_tags": {"building": "yes"},
+      "target_osm": null,
+      "methodology": {"public_methodology_url": "https://example.invalid/method/building-v1", "geometry_derivation": "SOURCE_GEOMETRY_UNCHANGED", "steps": ["Copy the synthetic source polygon without coordinate changes."]},
+      "conflict_evidence": {"osm_snapshot_id": "synthetic-osm-v1", "checked_at": "2026-12-01T00:00:00Z", "nearby_osm": [], "reason_codes": []},
+      "review": {"status": "UNREVIEWED", "decisions": []},
+      "import_authorized": false
+    },
+    {
+      "candidate_id": "synthetic-add-address",
+      "operation": "ADD_ADDRESS_TO_EXISTING_BUILDING",
+      "source_refs": [{"snapshot_id": "synthetic-addresses-v1", "identity_kind": "UPSTREAM_ID", "record_id": "address-b"}],
+      "proposed_geometry": null,
+      "source_address_point": {"type": "Point", "coordinates": [0.0045, 0.0005]},
+      "proposed_tags": {"addr:housenumber": "18", "addr:street": "Example Lane"},
+      "target_osm": {"type": "way", "id": 101, "version": 2},
+      "methodology": {"public_methodology_url": "https://example.invalid/method/address-v1", "geometry_derivation": "NONE", "steps": ["Retain the existing OSM building geometry and propose additive address tags only."]},
+      "conflict_evidence": {"osm_snapshot_id": "synthetic-osm-v1", "checked_at": "2026-12-01T00:00:00Z", "nearby_osm": [{"type": "way", "id": 101, "version": 2}], "reason_codes": []},
+      "review": {"status": "UNREVIEWED", "decisions": []},
+      "import_authorized": false
+    },
+    {
+      "candidate_id": "synthetic-manual-review",
+      "operation": "MANUAL_REVIEW_ONLY",
+      "source_refs": [{"snapshot_id": "synthetic-buildings-v1", "identity_kind": "FILE_POSITION", "record_id": "file-row-4", "feature_index_zero_based": 3, "geometry_sha256": "2222222222222222222222222222222222222222222222222222222222222222"}],
+      "proposed_geometry": {"type": "Polygon", "coordinates": [[[0.006, 0], [0.007, 0], [0.007, 0.001], [0.006, 0.001], [0.006, 0]]]},
+      "source_address_point": null,
+      "proposed_tags": {},
+      "target_osm": null,
+      "methodology": {"public_methodology_url": "https://example.invalid/method/review-v1", "geometry_derivation": "NONE", "steps": ["Inspect the synthetic overlap before any proposal is prepared."]},
+      "conflict_evidence": {"osm_snapshot_id": "synthetic-osm-v1", "checked_at": "2026-12-01T00:00:00Z", "nearby_osm": [{"type": "way", "id": 102, "version": 1}], "reason_codes": ["OVERLAPPING_OSM_BUILDING"]},
+      "review": {"status": "UNREVIEWED", "decisions": []},
+      "import_authorized": false
+    }
+  ],
+  "import_authorized": false
+}
