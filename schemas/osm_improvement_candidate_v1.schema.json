@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/L3Pro/osm-address-import/main/schemas/osm_improvement_candidate_v1.schema.json",
+  "title": "OSM Improvement Candidate Package v1",
+  "description": "Read-only private-to-public evidence handoff. Import eligibility and authorization require independent public validation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "package_id", "created_at", "producer", "study_area", "source_snapshots", "candidates", "import_authorized"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "package_id": {"$ref": "#/$defs/identifier"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1}
+      }
+    },
+    "study_area": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["area_id", "boundary_version", "boundary_sha256"],
+      "properties": {
+        "area_id": {"$ref": "#/$defs/identifier"},
+        "boundary_version": {"type": "string", "minLength": 1},
+        "boundary_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "source_snapshots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/source_snapshot"}
+    },
+    "candidates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/candidate"}
+    },
+    "import_authorized": {"const": false}
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "source_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["snapshot_id", "source_kind", "dataset", "release", "source_url", "sha256", "captured_at", "license"],
+      "properties": {
+        "snapshot_id": {"$ref": "#/$defs/identifier"},
+        "source_kind": {"type": "string", "minLength": 1, "maxLength": 80,
+                        "pattern": "^[A-Z][A-Z0-9_]*$"},
+        "dataset": {"type": "string", "minLength": 1},
+        "release": {"type": "string", "minLength": 1},
+        "source_url": {"type": "string", "format": "uri"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "captured_at": {"type": "string", "format": "date-time"},
+        "license": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["identifier", "evidence_url", "attribution", "usage_rights", "redistribution_rights", "osm_import_permission"],
+          "properties": {
+            "identifier": {"type": "string", "minLength": 1},
+            "evidence_url": {"type": "string", "format": "uri"},
+            "attribution": {"type": "string", "minLength": 1},
+            "usage_rights": {"enum": ["permitted", "analysis_only", "not_cleared", "prohibited"]},
+            "redistribution_rights": {"enum": ["permitted", "not_cleared", "prohibited"]},
+            "osm_import_permission": {"enum": ["cleared", "not_cleared", "prohibited"]},
+            "permission_evidence_url": {"type": "string", "format": "uri"}
+          },
+          "allOf": [{"if": {"properties": {"osm_import_permission": {"const": "cleared"}}},
+                     "then": {"required": ["permission_evidence_url"]}}]
+        }
+      }
+    },
+    "source_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["snapshot_id", "identity_kind", "record_id"],
+      "properties": {
+        "snapshot_id": {"$ref": "#/$defs/identifier"},
+        "evidence_role": {"enum": ["BUILDING_GEOMETRY", "ADDRESS", "SUPPORTING"]},
+        "identity_kind": {"enum": ["UPSTREAM_ID", "FILE_POSITION", "OSM_OBJECT_ID"]},
+        "record_id": {"type": "string", "minLength": 1},
+        "feature_index_zero_based": {"type": "integer", "minimum": 0},
+        "geometry_sha256": {"$ref": "#/$defs/sha256"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"identity_kind": {"const": "FILE_POSITION"}}},
+          "then": {"required": ["feature_index_zero_based", "geometry_sha256"]}
+        }
+      ]
+    },
+    "position": {
+      "type": "array", "prefixItems": [
+        {"type": "number", "minimum": -180, "maximum": 180},
+        {"type": "number", "minimum": -90, "maximum": 90}
+      ], "items": false, "minItems": 2, "maxItems": 2
+    },
+    "ring": {
+      "type": "array", "minItems": 4,
+      "items": {"$ref": "#/$defs/position"}
+    },
+    "polygon_coordinates": {
+      "type": "array", "minItems": 1,
+      "items": {"$ref": "#/$defs/ring"}
+    },
+    "building_geometry": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "coordinates"],
+          "properties": {
+            "type": {"const": "Polygon"},
+            "coordinates": {"$ref": "#/$defs/polygon_coordinates"}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "coordinates"],
+          "properties": {
+            "type": {"const": "MultiPolygon"},
+            "coordinates": {"type": "array", "minItems": 1,
+                            "items": {"$ref": "#/$defs/polygon_coordinates"}}
+          }
+        }
+      ]
+    },
+    "source_address_point": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "coordinates"],
+      "properties": {
+        "type": {"const": "Point"},
+        "coordinates": {"$ref": "#/$defs/position"}
+      }
+    },
+    "osm_ref": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "id", "version"],
+      "properties": {
+        "type": {"enum": ["node", "way", "relation"]},
+        "id": {"type": "integer", "minimum": 1},
+        "version": {"type": "integer", "minimum": 1}
+      }
+    },
+    "methodology": {
+      "type": "object", "additionalProperties": false,
+      "required": ["public_methodology_url", "geometry_derivation", "steps"],
+      "properties": {
+        "public_methodology_url": {"type": "string", "format": "uri"},
+        "geometry_derivation": {"enum": ["NONE", "SOURCE_GEOMETRY_UNCHANGED", "MANUAL_DIGITIZATION", "PUBLIC_REPRODUCIBLE_TRANSFORM"]},
+        "steps": {"type": "array", "minItems": 1,
+                  "items": {"type": "string", "minLength": 1}}
+      }
+    },
+    "conflict_evidence": {
+      "type": "object", "additionalProperties": false,
+      "required": ["osm_snapshot_id", "checked_at", "nearby_osm", "reason_codes"],
+      "properties": {
+        "osm_snapshot_id": {"$ref": "#/$defs/identifier"},
+        "checked_at": {"type": "string", "format": "date-time"},
+        "nearby_osm": {"type": "array", "items": {"$ref": "#/$defs/osm_ref"}},
+        "reason_codes": {"type": "array", "uniqueItems": true,
+                         "items": {"$ref": "#/$defs/identifier"}}
+      }
+    },
+    "review_decision": {
+      "type": "object", "additionalProperties": false,
+      "required": ["reviewer_id", "decision", "reviewed_at", "proposal_sha256", "notes"],
+      "properties": {
+        "reviewer_id": {"$ref": "#/$defs/identifier"},
+        "decision": {"enum": ["APPROVE", "MODIFY", "REJECT", "DEFER"]},
+        "reviewed_at": {"type": "string", "format": "date-time"},
+        "proposal_sha256": {"$ref": "#/$defs/sha256"},
+        "notes": {"type": "string"}
+      }
+    },
+    "review": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "decisions"],
+      "properties": {
+        "status": {"enum": ["UNREVIEWED", "APPROVED", "MODIFIED", "REJECTED", "DEFERRED"]},
+        "decisions": {"type": "array", "items": {"$ref": "#/$defs/review_decision"}}
+      },
+      "allOf": [
+        {"if": {"properties": {"status": {"const": "UNREVIEWED"}}},
+         "then": {"properties": {"decisions": {"maxItems": 0}}},
+         "else": {"properties": {"decisions": {"minItems": 1}}}}
+      ]
+    },
+    "candidate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["candidate_id", "operation", "source_refs", "proposed_geometry", "source_address_point", "proposed_tags", "target_osm", "methodology", "conflict_evidence", "review", "import_authorized"],
+      "properties": {
+        "candidate_id": {"$ref": "#/$defs/identifier"},
+        "operation": {"enum": ["CREATE_BUILDING_WITH_ADDRESS", "CREATE_BUILDING_ONLY", "ADD_ADDRESS_TO_EXISTING_BUILDING", "MANUAL_REVIEW_ONLY"]},
+        "source_refs": {"type": "array", "minItems": 1, "uniqueItems": true,
+                        "items": {"$ref": "#/$defs/source_ref"}},
+        "proposed_geometry": {"oneOf": [{"$ref": "#/$defs/building_geometry"}, {"type": "null"}]},
+        "source_address_point": {"oneOf": [{"$ref": "#/$defs/source_address_point"}, {"type": "null"}]},
+        "proposed_tags": {"type": "object", "propertyNames": {"pattern": "^[A-Za-z0-9:_-]+$"},
+                          "additionalProperties": {"type": "string", "minLength": 1}},
+        "target_osm": {"oneOf": [{"$ref": "#/$defs/osm_ref"}, {"type": "null"}]},
+        "methodology": {"$ref": "#/$defs/methodology"},
+        "conflict_evidence": {"$ref": "#/$defs/conflict_evidence"},
+        "review": {"$ref": "#/$defs/review"},
+        "import_authorized": {"const": false}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"operation": {"const": "CREATE_BUILDING_WITH_ADDRESS"}}},
+          "then": {
+            "properties": {
+              "source_refs": {"allOf": [
+                {"contains": {"properties": {"evidence_role": {"const": "BUILDING_GEOMETRY"}}, "required": ["evidence_role"]}},
+                {"contains": {"properties": {"evidence_role": {"const": "ADDRESS"}}, "required": ["evidence_role"]}}
+              ]},
+              "proposed_geometry": {"$ref": "#/$defs/building_geometry"},
+              "source_address_point": {"$ref": "#/$defs/source_address_point"},
+              "target_osm": {"type": "null"},
+              "proposed_tags": {"required": ["building", "addr:housenumber", "addr:street"]}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"operation": {"const": "CREATE_BUILDING_ONLY"}}},
+          "then": {
+            "properties": {
+              "source_refs": {"contains": {"properties": {"evidence_role": {"const": "BUILDING_GEOMETRY"}}, "required": ["evidence_role"]}},
+              "proposed_geometry": {"$ref": "#/$defs/building_geometry"},
+              "source_address_point": {"type": "null"},
+              "target_osm": {"type": "null"},
+              "proposed_tags": {"required": ["building"]}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"operation": {"const": "ADD_ADDRESS_TO_EXISTING_BUILDING"}}},
+          "then": {
+            "properties": {
+              "source_refs": {"contains": {"properties": {"evidence_role": {"const": "ADDRESS"}}, "required": ["evidence_role"]}},
+              "proposed_geometry": {"type": "null"},
+              "source_address_point": {"$ref": "#/$defs/source_address_point"},
+              "target_osm": {"allOf": [{"$ref": "#/$defs/osm_ref"},
+                                       {"properties": {"type": {"enum": ["way", "relation"]}}}]},
+              "proposed_tags": {"required": ["addr:housenumber", "addr:street"],
+                                "not": {"required": ["building"]}}
+            }
+          }
+        }
+      ]
+    }
+  }
+}
