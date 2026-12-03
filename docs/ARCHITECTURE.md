@@ -115,28 +115,78 @@ except `review` and `import_authorized`, with sorted keys, compact separators
 and Unicode retained (`ensure_ascii=False`). A matching hash binds a decision
 to supplied bytes; it does not authenticate the reviewer.
 
-### Reuse assessment for open draft PRs
+### Shared normalization and local OSM comparison
+
+[`address_normalization.py`](../src/osm_address_import/address_normalization.py)
+preserves original values and the merged v1 package duplicate key. Full street
+labels are compared conservatively: case/whitespace differences can be exact,
+documented direction/suffix/unit-type equivalence applies only to separately
+parsed fields, and possible abbreviation or punctuation equivalence in a full
+street is `UNCERTAIN`. Leading-zero house numbers and distinct unit IDs remain
+distinct. The [synthetic edge fixtures](../tests/fixtures/address_normalization_policy_v1.synthetic.json)
+pin these outcomes. The merged package duplicate key's Unicode case folding
+is preserved for compatibility; the new OSM comparison flags such non-ASCII
+equivalence as `UNCERTAIN` rather than using it to claim an exact address.
+Draft #25's broader historical key is retained unchanged
+inside its dry-run matcher, now imported from the shared module. The new
+package adapter does not use that broad key to establish address equivalence.
+Its local OSM findings require review when the shared comparison is uncertain.
+
+The read-only `check_candidate_package_osm` command takes a validated v1
+package and one pinned local OSM XML or Overpass JSON file. It verifies the
+OSM file SHA-256 against the package declaration, reuses draft #25's public
+OSM parser and multipolygon/missing-member guards, checks the requested OSM
+type/ID/version, point association, existing building tags, address-bearing
+entrances/nodes and nearby conflicts, and emits deterministic per-candidate
+findings. The matcher is called without fabricated locality or point-accuracy
+evidence; its legacy classification cannot authorize an edit. The report
+includes requested operation, source hashes, raw and normalized address
+evidence, OSM identity/version and geometric findings, sorted reason codes,
+rule version, and `import_authorized: false`.
+Nearby address evidence uses the draft #25 local thresholds: within 2 m of
+the target footprint or 4 m of the proposed point. Its association buffer is
+4 m and its interior boundary clearance is 3 m. These distances are local
+screening rules, not source-position accuracy or OSM completeness proof.
+
+`NO_EDIT_NEEDED` means an exact address is observed in the pinned extract.
+`REVIEW_REQUIRED` covers conflicts, ambiguity and source-position/rights
+uncertainty. `MISSING_OR_STALE_EVIDENCE` covers missing extracts, hash mismatch,
+invalid target geometry or stale target version. `INVALID_EVIDENCE` reflects a
+failed package gate. Building-create operations return `NOT_IMPLEMENTED` for
+OSM eligibility. The checks prove facts about the **supplied local extract**;
+OSM coverage, freshness, source-record integrity, source license/permission,
+human/community approval and sandbox replay remain `NOT_VERIFIED`. No status
+is import authorization, and no existing OSM tag or geometry is changed.
+
+For eventual community review, a proposal still needs accessible source
+release and hash evidence, original record IDs, license and ODbL permission
+evidence, reproducible transformation steps, a complete current OSM extract,
+human approval bound to the exact proposal, and a public import methodology.
+This local report cannot substitute for those gates.
+
+### Disposition of open draft PRs
+
+This reconciliation inspected `main` at `9255fb7`, PR #17 at `9183c164`
+and PR #25 at `a6e197ce`. Both drafts have merge conflicts and were compared
+without rebasing or merging them.
 
 | Component | Existing draft | Decision | Follow-up |
 | --- | --- | --- | --- |
-| Pinned synthetic NAD ingestion and conservative parsed normalization | #17 | **KEEP** as a synthetic foundation | Revise for real R24 schema/rights in a separate PR; retain original strings. |
-| NAD address identity | #17 parsed components; #25 abbreviation-expanded full street | **REFACTOR** later | Define one public policy with edge fixtures for directions, suffixes, units, punctuation and leading zeros; preserve both drafts' historical outputs until reviewed. |
-| OSM XML/Overpass multipolygons, missing-member fail-closed behavior | #25 | **KEEP** | Reuse in later current-OSM eligibility integration, not in this file-only validator. |
-| Spatial association, building-level conflicts and duplicate searches | #25 | **KEEP** | Retain independent OSM safety logic; add candidate-package adapter separately after schema review. |
-| GeoJSON/manual-review exports | #25 | **KEEP** | Retain review-required status and no execution authorization. |
+| Pinned synthetic NAD ingestion | #17 | **DEFER** | Its adapter remains on the draft branch; revise it against current main after real R24 schema/rights are settled. |
+| Parsed direction/suffix/unit normalization | #17 | **REUSE** | Its conservative component mappings inform the new shared policy; original source strings remain preserved. |
+| OSM XML/Overpass multipolygons and missing-member guards | #25 | **REUSE** | `building_conflation.py` and its synthetic tests are incorporated without changing historical decisions. |
+| Spatial association, building-level conflicts and duplicate searches | #25 | **REUSE** | The new package adapter consumes its read-only findings and applies a conservative comparison gate. |
+| GeoJSON/manual-review exports | #25 | **DEFER** | Useful exporter remains on the draft branch for a separate focused PR. |
 | Sandbox target guards and API harness | main | **KEEP** | Reuse after explicit operator approval; this validator does not call them. |
 | Building creation, combined building/address eligibility and execution | neither draft | **DEFER** | Separate public, operation-specific validation and governance PRs. |
 
-PRs #17 and #25 remain open drafts; this change neither merges nor closes
-them. **Revise #17** to state its synthetic-only scope and split the real R24
-adapter into a follow-up PR. **Revise #25** only for clear dry-run wording and
-keep its matcher behavior stable; put package adaptation in a separate PR.
-Neither draft is superseded or recommended for closure here. Recommended
-sequence: review #17 as synthetic ingestion; review #25's
-read-only safety checks; settle public normalization in fixtures; add a
-package-to-eligibility adapter with independently fetched current OSM,
-duplicate/geometry/tag checks and independently verified source rights;
-then add exact-proposal human approval, community consultation, isolated
-sandbox replay and changeset/rollback audit before any separately authorized
-executor. Existing OSM geometry, tags and address values must be preserved;
-no candidate confidence score can bypass those gates.
+PRs #17 and #25 remain open drafts and are not merged or closed here. After
+this consolidation is reviewed, **revise #17** as a narrow synthetic ingestion
+PR, or split its real R24 adapter into a new PR once rights and field mapping
+are verified. **Treat #25's parser and matcher as superseded by this branch**
+after merge; split its still-useful GeoJSON exporter into a focused follow-up,
+then close the conflicting old draft only by maintainer decision. Follow with
+current-OSM coverage/freshness checks, independent source-rights verification,
+human/community approval, isolated sandbox replay, and a separately authorized
+executor/audit PR. Existing OSM tags and geometry must be preserved; no private
+score or upstream classification can bypass those gates.

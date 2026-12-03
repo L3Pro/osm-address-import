@@ -15,7 +15,12 @@ Open-source tooling for carefully evaluating and conflating authoritative addres
 
 ## Current state
 
-The repository is a **foundation scaffold**, not a working address importer. The engine, dataset adapters, QA results, sandbox uploader, MapRoulette generator, and community authorization **do not yet exist here**. See [Status](docs/STATUS.md), [Master Plan v1](docs/MASTER_PLAN.md), and the open [issues](https://github.com/L3Pro/osm-address-import/issues).
+The repository provides offline structural validation and a read-only local
+OSM comparison for proposed addresses on existing buildings. It is **not an
+authorized address importer**. Current OSM revalidation, source-rights proof,
+human/community approval and OSM execution are not implemented. See
+[Architecture](docs/ARCHITECTURE.md), [Status](docs/STATUS.md), and the open
+[issues](https://github.com/L3Pro/osm-address-import/issues).
 
 ## Non-negotiable safety rules
 
@@ -58,6 +63,21 @@ external checks remain `NOT_VERIFIED`. Every result has
 `import_authorized: false`. The CLI writes a report and exits 0 for structurally
 valid, 2 for invalid, or 3 for blocked packages. See
 [architecture and reason codes](docs/ARCHITECTURE.md#public-improvement-package-v1).
+
+To exercise the complete public read-only path with committed synthetic data:
+
+    PYTHONPATH=src python -m osm_address_import.validate_candidate_package \
+      --input tests/fixtures/eligibility_demo_package.synthetic.json \
+      --output /tmp/candidate-structure.json
+    PYTHONPATH=src python -m osm_address_import.check_candidate_package_osm \
+      --package tests/fixtures/eligibility_demo_package.synthetic.json \
+      --osm tests/fixtures/synthetic_osm_candidate_check.json \
+      --output /tmp/candidate-osm-findings.json
+
+The second command verifies the local OSM file hash and performs independent
+checks for `ADD_ADDRESS_TO_EXISTING_BUILDING`. Its output remains review-required
+or not implemented, and never authorizes an edit. Use only locally pinned OSM
+inputs; the command performs no network request.
 
 The Python code includes a sandbox endpoint guard, an opt-in Osaka API regression harness, and a guarded [seven-city Brazil OSM append](docs/BRAZIL_SEVEN_CITY_APPEND.md) with [versioned per-city audit reports](docs/BRAZIL_REPORT_SCHEMA.md). Run the offline tests without credentials or datasets:
 

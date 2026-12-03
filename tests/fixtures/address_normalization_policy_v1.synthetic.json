@@ -1,8 +1,9 @@
 [
-  {"name": "case and whitespace", "left": {"addr:housenumber": "12", "addr:street": "Example  Lane"}, "right": {"addr:housenumber": "12", "addr:street": "example lane"}, "same": true},
-  {"name": "leading zeros retained", "left": {"addr:housenumber": "0012", "addr:street": "Example Lane"}, "right": {"addr:housenumber": "12", "addr:street": "Example Lane"}, "same": false},
-  {"name": "suffix not expanded", "left": {"addr:housenumber": "12", "addr:street": "Example Lane"}, "right": {"addr:housenumber": "12", "addr:street": "Example Ln"}, "same": false},
-  {"name": "direction not expanded", "left": {"addr:housenumber": "12", "addr:street": "North Example Lane"}, "right": {"addr:housenumber": "12", "addr:street": "N Example Lane"}, "same": false},
-  {"name": "punctuation retained", "left": {"addr:housenumber": "12", "addr:street": "St. Example"}, "right": {"addr:housenumber": "12", "addr:street": "St Example"}, "same": false},
-  {"name": "units distinguish addresses", "left": {"addr:housenumber": "12", "addr:street": "Example Lane", "addr:unit": "A"}, "right": {"addr:housenumber": "12", "addr:street": "Example Lane", "addr:unit": "B"}, "same": false}
+  {"name": "case and whitespace", "left": {"addr:housenumber": "12", "addr:street": "Example  Lane"}, "right": {"addr:housenumber": "12", "addr:street": "example lane"}, "same": true, "relationship": "EXACT"},
+  {"name": "leading zeros retained", "left": {"addr:housenumber": "0012", "addr:street": "Example Lane"}, "right": {"addr:housenumber": "12", "addr:street": "Example Lane"}, "same": false, "relationship": "DIFFERENT"},
+  {"name": "suffix not expanded", "left": {"addr:housenumber": "12", "addr:street": "Example Lane"}, "right": {"addr:housenumber": "12", "addr:street": "Example Ln"}, "same": false, "relationship": "UNCERTAIN"},
+  {"name": "direction not expanded", "left": {"addr:housenumber": "12", "addr:street": "North Example Lane"}, "right": {"addr:housenumber": "12", "addr:street": "N Example Lane"}, "same": false, "relationship": "UNCERTAIN"},
+  {"name": "punctuation retained", "left": {"addr:housenumber": "12", "addr:street": "St. Example"}, "right": {"addr:housenumber": "12", "addr:street": "St Example"}, "same": false, "relationship": "UNCERTAIN"},
+  {"name": "units distinguish addresses", "left": {"addr:housenumber": "12", "addr:street": "Example Lane", "addr:unit": "A"}, "right": {"addr:housenumber": "12", "addr:street": "Example Lane", "addr:unit": "B"}, "same": false, "relationship": "DIFFERENT"},
+  {"name": "Unicode case uncertainty", "left": {"addr:housenumber": "12", "addr:street": "Straße"}, "right": {"addr:housenumber": "12", "addr:street": "STRASSE"}, "same": true, "relationship": "UNCERTAIN"}
 ]
