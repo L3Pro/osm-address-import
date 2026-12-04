@@ -8,13 +8,14 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from osm_address_import.address_normalization import compare_structured, compare_tags
 from osm_address_import.building_conflation import sha256
-from osm_address_import.check_candidate_package_osm import check_package
+from osm_address_import.check_candidate_package_osm import _exit_code, check_package
 
 FIXTURE = ROOT / "tests/fixtures/osm_improvement_candidate_v1.synthetic.json"
 LON, LAT = -95.0, 30.0
@@ -188,6 +189,98 @@ class CandidateOsmEligibilityTests(unittest.TestCase):
         package_path = self.root / "package.json"
         package_path.write_text(json.dumps(data, sort_keys=True), encoding="utf-8")
         return check_package(package_path, osm_path), package_path, osm_path
+
+    def run_cli(self, package_path, osm_path):
+        output = self.root / "cli-findings.json"
+        output.unlink(missing_ok=True)
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "osm_address_import.check_candidate_package_osm",
+                "--package",
+                str(package_path),
+                "--osm",
+                str(osm_path),
+                "--output",
+                str(output),
+            ],
+            cwd=ROOT,
+            env={"PYTHONPATH": str(ROOT / "src")},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertTrue(output.is_file(), completed.stderr)
+        report = json.loads(output.read_text(encoding="utf-8"))
+        self.assertFalse(report["import_authorized"])
+        self.assertTrue(
+            all(not item["import_authorized"] for item in report["candidate_findings"])
+        )
+        return completed.returncode, report
+
+    def test_cli_exit_codes_write_reports_for_completed_invalid_missing_and_review(
+        self,
+    ):
+        _, package_path, osm_path = self.check(
+            osm=osm_data({"addr:housenumber": "123", "addr:street": "Main Street"})
+        )
+        code, report = self.run_cli(package_path, osm_path)
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            report["candidate_findings"][0]["validation_status"], "NO_EDIT_NEEDED"
+        )
+
+        _, package_path, osm_path = self.check()
+        code, report = self.run_cli(package_path, osm_path)
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            report["candidate_findings"][0]["validation_status"], "REVIEW_REQUIRED"
+        )
+
+        data = package()
+        data["candidates"][0]["source_refs"] = []
+        _, package_path, osm_path = self.check(data)
+        code, report = self.run_cli(package_path, osm_path)
+        self.assertEqual(code, 2)
+        self.assertEqual(report["structural_status"], "INVALID")
+
+        _, package_path, osm_path = self.check()
+        osm_path.unlink()
+        code, report = self.run_cli(package_path, osm_path)
+        self.assertEqual(code, 3)
+        self.assertEqual(
+            report["candidate_findings"][0]["reason_codes"], ["OSM_FILE_MISSING"]
+        )
+
+        _, package_path, osm_path = self.check()
+        data = json.loads(package_path.read_text(encoding="utf-8"))
+        next(
+            source
+            for source in data["source_snapshots"]
+            if source["snapshot_id"] == "synthetic-osm-v1"
+        )["sha256"] = "d" * 64
+        package_path.write_text(json.dumps(data), encoding="utf-8")
+        code, report = self.run_cli(package_path, osm_path)
+        self.assertEqual(code, 3)
+        self.assertEqual(
+            report["candidate_findings"][0]["reason_codes"],
+            ["OSM_SNAPSHOT_HASH_MISMATCH"],
+        )
+
+    def test_failed_local_comparison_has_distinct_exit_code(self):
+        _, package_path, osm_path = self.check()
+        with patch(
+            "osm_address_import.check_candidate_package_osm.run",
+            side_effect=ValueError("synthetic comparison failure"),
+        ):
+            report = check_package(package_path, osm_path)
+        self.assertEqual(_exit_code(report), 4)
+        self.assertEqual(
+            report["candidate_findings"][0]["reason_codes"],
+            ["OSM_COMPARISON_FAILED"],
+        )
+        self.assertFalse(report["import_authorized"])
 
     def test_empty_building_is_review_required_and_ids_are_preserved(self):
         report, _, _ = self.check()

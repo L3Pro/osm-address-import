@@ -158,6 +158,16 @@ OSM coverage, freshness, source-record integrity, source license/permission,
 human/community approval and sandbox replay remain `NOT_VERIFIED`. No status
 is import authorization, and no existing OSM tag or geometry is changed.
 
+The CLI writes its structured report before returning an exit code: **0**
+when the requested local checks completed (including `REVIEW_REQUIRED`,
+`NO_EDIT_NEEDED`, and explicitly unsupported building-create eligibility),
+**2** for invalid or blocked package evidence, **3** for missing/stale/invalid
+OSM snapshot evidence, and **4** for a failed local comparison. If outcomes
+are mixed, package invalidity takes precedence, then comparison failure, then
+missing/stale evidence. Argument, missing package-file, or report-write errors
+retain ordinary nonzero interpreter behavior. Exit code 0 never grants import
+authorization; the report always records `import_authorized: false`.
+
 For eventual community review, a proposal still needs accessible source
 release and hash evidence, original record IDs, license and ODbL permission
 evidence, reproducible transformation steps, a complete current OSM extract,

@@ -20,6 +20,10 @@ from osm_address_import.building_conflation import local_xy, read_osm, run, sha2
 from osm_address_import.validate_candidate_package import validate_file
 
 RULE_VERSION = "existing-building-package-v1"
+EXIT_COMPARISON_COMPLETED = 0
+EXIT_INVALID_PACKAGE = 2
+EXIT_MISSING_OR_STALE_OSM = 3
+EXIT_LOCAL_COMPARISON_FAILED = 4
 UNVERIFIED = {
     "source_record_integrity": "NOT_VERIFIED",
     "source_license_and_permission": "NOT_VERIFIED",
@@ -331,7 +335,21 @@ def check_package(package_path: Path, osm_path: Path) -> dict:
     return result
 
 
-def main() -> None:
+def _exit_code(report: dict) -> int:
+    """Classify command completion without changing candidate eligibility findings."""
+    if report["structural_status"] != "STRUCTURALLY_VALID":
+        return EXIT_INVALID_PACKAGE
+    findings = report["candidate_findings"]
+    if any("OSM_COMPARISON_FAILED" in item["reason_codes"] for item in findings):
+        return EXIT_LOCAL_COMPARISON_FAILED
+    if any(
+        item["validation_status"] == "MISSING_OR_STALE_EVIDENCE" for item in findings
+    ):
+        return EXIT_MISSING_OR_STALE_OSM
+    return EXIT_COMPARISON_COMPLETED
+
+
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", required=True, type=Path)
     parser.add_argument("--osm", required=True, type=Path)
@@ -351,7 +369,8 @@ def main() -> None:
             sort_keys=True,
         )
     )
+    return _exit_code(report)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
