@@ -1,0 +1,11 @@
+{
+  "osm3s": {"timestamp_osm_base": "2026-01-01T00:00:00Z"},
+  "elements": [
+    {"type": "node", "id": 1001, "version": 1, "lon": 0.0044, "lat": 0.0004, "tags": {}},
+    {"type": "node", "id": 1002, "version": 1, "lon": 0.0046, "lat": 0.0004, "tags": {}},
+    {"type": "node", "id": 1003, "version": 1, "lon": 0.0046, "lat": 0.0006, "tags": {}},
+    {"type": "node", "id": 1004, "version": 1, "lon": 0.0044, "lat": 0.0006, "tags": {}},
+    {"type": "way", "id": 101, "version": 2, "nodes": [1001, 1002, 1003, 1004, 1001], "tags": {"building": "yes"}},
+    {"type": "way", "id": 102, "version": 1, "nodes": [1001, 1002], "tags": {"highway": "residential", "name": "Example Lane"}}
+  ]
+}

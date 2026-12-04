@@ -15,6 +15,8 @@ from jsonschema import Draft202012Validator, FormatChecker
 from shapely.errors import GEOSException
 from shapely.geometry import shape
 
+from osm_address_import.address_normalization import package_key
+
 VALIDATION_VERSION = "1.0.0"
 SCHEMA_PATH = (
     Path(__file__).resolve().parents[2]
@@ -103,20 +105,8 @@ def _geometry_codes(geometry: dict) -> set[str]:
 
 
 def _address_key(tags: dict) -> tuple[str, str, str] | None:
-    """Conservative exact key; advanced street equivalence belongs in a later public PR."""
-    house = tags.get("addr:housenumber")
-    street = tags.get("addr:street")
-    if (
-        not isinstance(house, str)
-        or not isinstance(street, str)
-        or not house.strip()
-        or not street.strip()
-    ):
-        return None
-    unit = tags.get("addr:unit", "")
-    if not isinstance(unit, str):
-        return None
-    return tuple(" ".join(value.split()).casefold() for value in (house, street, unit))
+    """Compatibility alias for the merged v1 package duplicate key."""
+    return package_key(tags)
 
 
 def _source_role_codes(refs: object, operation: object) -> set[str]:
